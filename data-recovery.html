@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据恢复工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen p-4">
+    <div class="max-w-2xl mx-auto bg-white rounded-lg shadow-md p-6 mt-8">
+        <h1 class="text-2xl font-bold text-slate-800 mb-4">数据恢复工具</h1>
+        <p class="text-slate-600 mb-6">此工具将从 Supabase 中恢复数据并保存到本地存储。</p>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">项目 ID</label>
+                <input type="text" id="projectId" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" value="yiya_shop" placeholder="例如：yiya_shop 或 future_queen">
+            </div>
+            
+            <button id="recoverBtn" class="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
+                开始恢复数据
+            </button>
+            
+            <div id="status" class="mt-4 p-4 bg-slate-100 rounded-md min-h-[100px]">
+                <p class="text-sm text-slate-600">准备就绪...</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 导入 Supabase 客户端
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js';
+        
+        // 配置 Supabase
+        const supabaseUrl = 'https://juyyzponwcpypbqaanet.supabase.co';
+        const supabaseAnonKey = 'sb_publishable_Pgcm4BoagGkkljh4vm5pwRw_NsLxvn3L';
+        const supabase = createClient(supabaseUrl, supabaseAnonKey);
+        
+        const projectIdInput = document.getElementById('projectId');
+        const recoverBtn = document.getElementById('recoverBtn');
+        const statusDiv = document.getElementById('status');
+        
+        recoverBtn.addEventListener('click', async () => {
+            const projectId = projectIdInput.value.trim();
+            
+            if (!projectId) {
+                updateStatus('请输入项目 ID', 'error');
+                return;
+            }
+            
+            updateStatus('正在从 Supabase 恢复数据...', 'info');
+            
+            try {
+                // 1. 恢复原始记录
+                updateStatus('正在恢复原始销售记录...', 'info');
+                const { data: rawRecordsData, error: rawRecordsError } = await supabase
+                    .from('raw_records')
+                    .select('*')
+                    .eq('project_id', projectId);
+                
+                if (rawRecordsError) {
+                    throw new Error(`恢复原始记录失败: ${rawRecordsError.message}`);
+                }
+                
+                if (rawRecordsData && rawRecordsData.length > 0) {
+                    const formattedRawRecords = rawRecordsData.map(record => ({
+                        shopName: record.shop_name,
+                        period: record.period,
+                        platform: record.platform,
+                        revenue: Number(record.revenue),
+                        adSpend: Number(record.ad_spend),
+                        orders: record.orders || 0,
+                        completionRate: Number(record.completion_rate) || 0
+                    }));
+                    
+                    localStorage.setItem(`rawRecords_${projectId}`, JSON.stringify(formattedRawRecords));
+                    updateStatus(`成功恢复 ${formattedRawRecords.length} 条原始销售记录`, 'success');
+                } else {
+                    updateStatus('没有找到原始销售记录', 'info');
+                }
+                
+                // 2. 恢复财务数据
+                updateStatus('正在恢复财务数据...', 'info');
+                const { data: financialData, error: financialError } = await supabase
+                    .from('financial_entries')
+                    .select('*')
+                    .eq('project_id', projectId);
+                
+                if (financialError) {
+                    throw new Error(`恢复财务数据失败: ${financialError.message}`);
+                }
+                
+                if (financialData && financialData.length > 0) {
+                    const formattedFinancialEntries = {};
+                    financialData.forEach(entry => {
+                        formattedFinancialEntries[entry.entry_key] = {
+                            cost: Number(entry.cost),
+                            systemProfit: Number(entry.system_profit),
+                            rebateRate: Number(entry.rebate_rate),
+                            commissionRate: Number(entry.commission_rate)
+                        };
+                    });
+                    
+                    localStorage.setItem(`financialEntries_${projectId}`, JSON.stringify(formattedFinancialEntries));
+                    updateStatus(`成功恢复 ${Object.keys(formattedFinancialEntries).length} 条财务数据`, 'success');
+                } else {
+                    updateStatus('没有找到财务数据', 'info');
+                }
+                
+                // 3. 恢复视图状态
+                updateStatus('正在恢复视图状态...', 'info');
+                const { data: viewStateData, error: viewStateError } = await supabase
+                    .from('view_states')
+                    .select('*')
+                    .eq('project_id', projectId)
+                    .single();
+                
+                if (viewStateError) {
+                    updateStatus('没有找到视图状态数据', 'info');
+                } else if (viewStateData) {
+                    const formattedViewState = {
+                        activeView: viewStateData.active_view,
+                        filterPlatform: viewStateData.filter_platform,
+                        filterPeriod: viewStateData.filter_period,
+                        costManagerPeriod: viewStateData.cost_manager_period
+                    };
+                    
+                    localStorage.setItem(`viewState_${projectId}`, JSON.stringify(formattedViewState));
+                    updateStatus('成功恢复视图状态', 'success');
+                }
+                
+                // 4. 保存当前项目 ID
+                localStorage.setItem('currentProjectId', projectId);
+                
+                updateStatus('数据恢复完成！请刷新应用页面查看恢复的数据。', 'success');
+                
+            } catch (error) {
+                updateStatus(`恢复失败: ${error.message}`, 'error');
+            }
+        });
+        
+        function updateStatus(message, type = 'info') {
+            const colorClass = type === 'error' ? 'text-red-600' : type === 'success' ? 'text-green-600' : 'text-slate-600';
+            statusDiv.innerHTML += `<p class="text-sm ${colorClass}">${new Date().toLocaleTimeString()}: ${message}</p>`;
+            statusDiv.scrollTop = statusDiv.scrollHeight;
+        }
+    </script>
+</body>
+</html>
