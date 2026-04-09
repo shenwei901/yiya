@@ -234,11 +234,20 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
       
       addLog(`🚀 开始处理 ${readyConfigs.length} 个配置文件`, 'info');
       
+      if (readyConfigs.length === 0) {
+        addLog(`⚠️ 没有已配置的文件需要处理`, 'warning');
+        setProcessing(false);
+        return;
+      }
+      
       for (const config of readyConfigs) {
         try {
           addLog(`📄 处理文件: ${config.file.name}`, 'info');
           const sheet = config.workbook.Sheets[config.selectedSheet];
-          if (!sheet) continue;
+          if (!sheet) {
+            addLog(`❌ 工作表 ${config.selectedSheet} 不存在`, 'error');
+            continue;
+          }
 
           const json: any[] = (window as any).XLSX.utils.sheet_to_json(sheet, { header: 1 });
           addLog(`📋 工作表包含 ${json.length} 行数据`, 'info');
@@ -256,7 +265,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
             addLog(`📍 销售成交列: ${config.mapping.revenue} (索引: ${revCol})`, 'info');
             addLog(`📍 费用推广列: ${config.mapping.adSpend} (索引: ${expCol})`, 'info');
           } catch (err) {
-            addLog(`❌ 解析列索引失败`, 'error');
+            addLog(`❌ 解析列索引失败: ${(err as Error).message}`, 'error');
             continue;
           }
 
@@ -265,6 +274,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
           let currentPeriod = `${now.getFullYear()}年${(now.getMonth() + 1).toString().padStart(2, '0')}月`;
           let isCollecting = false;
           let processedRows = 0;
+          let validRows = 0;
           
           addLog(`🔍 开始处理行数据`, 'info');
           json.forEach((row, index) => {
@@ -302,12 +312,12 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
 
             // 对于未来女王项目，直接处理所有行数据
             if (isFutureQueenProject) {
-              // 跳过表头行：如果第一列是"日期"或第二列是"店铺"，则为表头行
-              const dateVal = String(row[0] || "").trim();
-              const shopVal = String(row[1] || "").trim();
+              // 使用固定索引获取数据（未来女王项目的Excel格式固定）
+              const dateVal = String(row[0] || "").trim(); // 第一列是日期
+              const futureQueenShopVal = String(row[1] || "").trim(); // 第二列是店铺名称
               
               // 检查是否为表头行
-              if (dateVal === "日期" || shopVal === "店铺" || dateVal === "统计日期") {
+              if (dateVal === "日期" || futureQueenShopVal === "店铺" || dateVal === "统计日期") {
                 addLog(`🔍 跳过表头行: ${row.join(', ')}`, 'info');
                 return; // 跳过表头行，不处理
               }
@@ -319,21 +329,48 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
                 return; // 跳过无效数据行
               }
               
+              // 移除过滤逻辑，处理所有数据
+              
+              
               // 处理有效数据行
               // 未来女王项目：直接处理每一行，忽略revVal和expVal的过滤
               // 第一列（索引0）是日期，第二列（索引1）是店铺名称，从第三列（索引2）开始是数据字段
+              
+              // 移除过滤逻辑，处理所有数据
+              addLog(`✅ 处理数据行: ${futureQueenShopVal} - ${dateVal}`, 'info');
+              
               const futureQueenData: any = {
-                shopName: shopVal, // 第二列是店铺名称
+                shopName: futureQueenShopVal, // 第二列是店铺名称
                 date: dateVal, // 第一列是日期
                 period: dateVal, // 第一列是日期
                 platform: config.platform,
                 sheetType: config.sheetType || 'shop-data',
                 // 基本字段
-                revenue: parseFloat(String(row[2] || "").replace(/,/g, '')) || 0,
-                adSpend: parseFloat(String(row[3] || "").replace(/,/g, '')) || 0,
+                revenue: 0,
+                adSpend: 0,
                 orders: 0,
                 completionRate: 0
               };
+              
+              // 根据sheetType设置正确的revenue和adSpend
+              if (config.sheetType === 'daily-profit') {
+                // 每日系统毛利数据
+                futureQueenData.revenue = parseFloat(String(row[2] || "").replace(/,/g, '')) || 0; // 发货总金额
+                futureQueenData.adSpend = parseFloat(String(row[7] || "").replace(/,/g, '')) || 0; // 每日推广费用
+                futureQueenData.systemProfit = parseFloat(String(row[9] || "").replace(/,/g, '')) || 0; // 扣除推广费后利润
+              } else if (config.sheetType === 'shop-data') {
+                // 店铺数据
+                futureQueenData.revenue = parseFloat(String(row[8] || "").replace(/,/g, '')) || 0; // 支付金额
+                futureQueenData.adSpend = parseFloat(String(row[24] || "").replace(/,/g, '')) || 0; // 推广费
+              } else if (config.sheetType === 'promotion-data') {
+                // 推广数据
+                futureQueenData.revenue = 0;
+                futureQueenData.adSpend = parseFloat(String(row[2] || "").replace(/,/g, '')) || 0; // 推广费
+              } else if (config.sheetType === 'new-profit-data') {
+                // 新毛利数据
+                futureQueenData.revenue = parseFloat(String(row[2] || "").replace(/,/g, '')) || 0; // 发货总金额
+                futureQueenData.adSpend = 0;
+              }
               
               // 根据sheetType添加不同类型数据所需的字段
               if (config.sheetType === 'shop-data') {
@@ -380,14 +417,32 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
                 futureQueenData['退货总成本'] = parseFloat(String(row[12] || "").replace(/,/g, '')) || 0;
                 futureQueenData['邮资收入'] = parseFloat(String(row[13] || "").replace(/,/g, '')) || 0;
                 futureQueenData['系统发货但平台退款金额'] = parseFloat(String(row[14] || "").replace(/,/g, '')) || 0;
-                futureQueenData['订单毛利率%'] = String(row[15] || "");
+                futureQueenData['订单毛利率%'] = parseFloat(String(row[15] || "").replace(/,/g, '')) || 0;
                 futureQueenData['货品毛利'] = parseFloat(String(row[16] || "").replace(/,/g, '')) || 0;
-                futureQueenData['货品毛利率%'] = String(row[17] || "");
+                futureQueenData['货品毛利率%'] = parseFloat(String(row[17] || "").replace(/,/g, '')) || 0;
+              } else if (config.sheetType === 'promotion-data') {
+                // 推广数据字段映射
+                futureQueenData['推广费'] = parseFloat(String(row[2] || "").replace(/,/g, '')) || 0;
+                futureQueenData['推广成交'] = parseFloat(String(row[3] || "").replace(/,/g, '')) || 0;
+                futureQueenData['推广占比'] = String(row[4] || "");
+                futureQueenData['投产比'] = parseFloat(String(row[5] || "").replace(/,/g, '')) || 0;
+              } else if (config.sheetType === 'new-profit-data') {
+                // 新毛利数据字段映射
+                futureQueenData['发货总金额'] = parseFloat(String(row[2] || "").replace(/,/g, '')) || 0;
+                futureQueenData['订单毛利'] = parseFloat(String(row[3] || "").replace(/,/g, '')) || 0;
+                futureQueenData['总利润'] = parseFloat(String(row[4] || "").replace(/,/g, '')) || 0;
               }
               
-              allData.push(futureQueenData);
-            } else if (revVal !== 0 || expVal !== 0) {
-              // 非未来女王项目，保留原有的匹配逻辑
+              // 确保数据有效性
+              if (futureQueenData.shopName && futureQueenData.date) {
+                allData.push(futureQueenData);
+                validRows++;
+                addLog(`✅ 处理未来女王数据行: ${futureQueenShopVal} - ${dateVal}`, 'info');
+              } else {
+                addLog(`🔍 跳过无效数据行（缺少店铺名称或日期）: ${row.join(', ')}`, 'info');
+              }
+            } else {
+              // 非未来女王项目，处理所有店铺数据，无论销售数据是否为0
               const shopLower = shopVal.toLowerCase();
               
               // 核心功能：按店铺名称关键字动态判定平台
@@ -400,6 +455,14 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
 
               // 过滤掉合计行和总计行
               if (!shopLower.includes('合计') && !shopLower.includes('总计') && !shopLower.includes('total')) {
+                // 为怡芽项目的周报数据添加正确的sheetType标记
+                let sheetType = config.sheetType || 'shop-data';
+                // 如果是周报数据，标记为weekly-report
+                const periodLower = currentPeriod.toLowerCase();
+                if (periodLower.includes('周') || periodLower.includes('周报')) {
+                  sheetType = 'weekly-report';
+                }
+                
                 allData.push({
                   shopName: shopVal,
                   date: currentPeriod,
@@ -409,13 +472,14 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
                   adSpend: expVal,
                   orders: 0,
                   completionRate: 0,
-                  sheetType: config.sheetType || 'shop-data' // 添加工作表类型标记
+                  sheetType: sheetType // 添加工作表类型标记
                 });
+                validRows++;
               }
             }
           });
           
-          addLog(`✅ 完成处理工作表: ${config.selectedSheet} (处理了 ${processedRows} 行)`, 'success');
+          addLog(`✅ 完成处理工作表: ${config.selectedSheet} (处理了 ${processedRows} 行，有效数据 ${validRows} 行)`, 'success');
         } catch (err) {
           addLog(`❌ 处理文件 ${config.file.name} 时发生错误: ${(err as Error).message}`, 'error');
           console.error('处理文件时发生错误:', err);
@@ -425,9 +489,14 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
       addLog(`📊 总计收集到 ${allData.length} 条数据记录`, 'info');
       if (allData.length > 0) {
         addLog(`💾 开始同步数据...`, 'info');
-        onDataSync(allData);
-        addLog(`✅ 数据同步完成`, 'success');
-        setFileConfigs([]);
+        try {
+          onDataSync(allData);
+          addLog(`✅ 数据同步完成`, 'success');
+          setFileConfigs([]);
+        } catch (err) {
+          addLog(`❌ 数据同步失败: ${(err as Error).message}`, 'error');
+          console.error('数据同步失败:', err);
+        }
       } else {
         addLog(`⚠️ 未收集到任何有效数据`, 'warning');
       }
@@ -453,24 +522,24 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-10">
-      <div className="bg-white p-10 rounded-[2.5rem] border-2 border-dashed border-slate-200 flex flex-col items-center justify-center space-y-4 hover:border-indigo-500 hover:bg-indigo-50/50 transition-all cursor-pointer group shadow-sm"
+      <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-10 rounded-[2.5rem] border-2 border-dashed border-white/30 flex flex-col items-center justify-center space-y-4 hover:border-white hover:bg-gradient-to-r hover:from-indigo-700 hover:to-purple-700 transition-all cursor-pointer group shadow-xl"
         onClick={() => !processing && fileInputRef.current?.click()}>
-        <div className="w-16 h-16 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+        <div className="w-16 h-16 bg-white text-indigo-600 rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
           <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
         </div>
         <div className="text-center">
-          <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight">批量上传运营明细</h3>
-          <p className="text-slate-400 text-sm font-medium">按店铺关键字 (PDD/TM/淘宝/天猫) 自动归类平台</p>
+          <h3 className="text-lg font-black text-white uppercase tracking-tight">批量上传运营明细</h3>
+          <p className="text-white/80 text-sm font-medium">按店铺关键字 (PDD/TM/淘宝/天猫) 自动归类平台</p>
         </div>
         <input type="file" multiple ref={fileInputRef} onChange={handleFileChange} className="hidden" accept=".xlsx,.xls" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-1 space-y-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-              <span className="font-black text-slate-700 text-[10px] uppercase tracking-widest">待处理队列</span>
-              <span className="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold">{fileConfigs.length}</span>
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+            <div className="p-4 bg-gradient-to-r from-indigo-600 to-purple-600 border-b border-indigo-200 flex justify-between items-center">
+              <span className="font-black text-white text-[10px] uppercase tracking-widest">待处理队列</span>
+              <span className="text-[10px] bg-white text-indigo-600 px-2 py-0.5 rounded-full font-bold">{fileConfigs.length}</span>
             </div>
             <div className="max-h-[400px] overflow-y-auto divide-y divide-slate-100">
               {fileConfigs.length === 0 && <div className="p-10 text-center text-slate-400 text-xs italic font-bold">无待处理报表</div>}
@@ -488,7 +557,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
                   配置状态: {fileConfigs.map(c => c.status).join(', ')}
                 </div>
                 <button onClick={processAll} disabled={processing || fileConfigs.some(c => c.status !== 'configured')} 
-                  className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${fileConfigs.some(c => c.status !== 'configured') ? 'bg-slate-200 text-slate-400' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-xl'}`}>
+                  className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${fileConfigs.some(c => c.status !== 'configured') ? 'bg-slate-200 text-slate-400' : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:from-indigo-700 hover:to-purple-700 shadow-xl transform hover:scale-105 duration-300'}`}>
                   同步并智能归类平台
                 </button>
               </div>
@@ -498,19 +567,19 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
 
         <div className="lg:col-span-3">
           {activeConfigIndex !== null ? (
-            <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-soft-xl overflow-hidden animate-in slide-in-from-right-4 duration-300">
-              <div className="p-6 lg:p-8 bg-slate-50/50 border-b border-slate-200 flex justify-between items-center">
+            <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-xl overflow-hidden animate-in slide-in-from-right-4 duration-300">
+              <div className="p-6 lg:p-8 bg-gradient-to-r from-indigo-600 to-purple-600 border-b border-indigo-200 flex justify-between items-center">
                 <div className="flex flex-col">
-                  <h3 className="text-md font-black text-slate-800 uppercase tracking-tight">智能配置</h3>
+                  <h3 className="text-md font-black text-white uppercase tracking-tight">智能配置</h3>
                   <div className="flex items-center space-x-2 mt-1">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase truncate max-w-[200px]">{fileConfigs[activeConfigIndex].file.name}</span>
-                    <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[9px] font-black">自动识别开启</span>
+                    <span className="text-[10px] text-white/80 font-bold uppercase truncate max-w-[200px]">{fileConfigs[activeConfigIndex].file.name}</span>
+                    <span className="px-2 py-0.5 bg-white/20 text-white rounded text-[9px] font-black">自动识别开启</span>
                   </div>
                 </div>
                 <div className="flex flex-col items-end space-y-1">
-                  <span className="text-[9px] font-black text-slate-400 uppercase">未匹配时默认归属</span>
+                  <span className="text-[9px] font-black text-white/80 uppercase">未匹配时默认归属</span>
                   <select value={fileConfigs[activeConfigIndex].platform} onChange={(e) => updateActiveConfig({ platform: e.target.value })}
-                    className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-black uppercase outline-none shadow-sm">
+                    className="px-4 py-2 bg-white border border-white/30 rounded-xl text-xs font-black uppercase outline-none shadow-lg">
                     {PLATFORMS.map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
                 </div>
@@ -525,7 +594,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                         {fileConfigs[activeConfigIndex].sheets.map(sheet => (
                           <button key={sheet} onClick={() => processSheetData(sheet)}
-                            className={`p-6 rounded-3xl border-2 transition-all text-left group ${fileConfigs[activeConfigIndex].selectedSheet === sheet ? 'border-indigo-600 bg-indigo-50 font-bold' : 'border-slate-100 hover:border-indigo-500 hover:bg-indigo-50/30'}`}>
+                            className={`p-6 rounded-3xl border-2 transition-all text-left group ${fileConfigs[activeConfigIndex].selectedSheet === sheet ? 'border-indigo-600 bg-gradient-to-r from-indigo-50 to-purple-50 font-bold shadow-lg' : 'border-slate-100 hover:border-indigo-500 hover:bg-indigo-50/30'}`}>
                             <p className="text-sm font-black text-slate-800 truncate group-hover:text-indigo-600">{sheet}</p>
                           </button>
                         ))}
@@ -565,7 +634,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
                     
                     <button 
                       onClick={() => updateActiveConfig({ step: 'period' })} 
-                      className="px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:bg-indigo-700 transition-all"
+                      className="px-10 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:from-indigo-700 hover:to-purple-700 transition-all transform hover:scale-105 duration-300"
                     >
                       下一步: 选择导入周期
                     </button>
@@ -590,7 +659,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
                         const isSelected = fileConfigs[activeConfigIndex].selectedPeriods.map(normalizePeriod).includes(pClean);
                         return (
                           <div key={pRaw} onClick={() => togglePeriod(pRaw)}
-                            className={`flex flex-col p-6 rounded-[2rem] border-2 cursor-pointer transition-all ${isSelected ? (isExisting ? 'bg-amber-50 border-amber-400' : 'bg-indigo-50 border-indigo-500') : 'bg-white border-slate-100'}`}>
+                            className={`flex flex-col p-6 rounded-[2rem] border-2 cursor-pointer transition-all transform hover:scale-105 duration-300 ${isSelected ? (isExisting ? 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-400 shadow-lg' : 'bg-gradient-to-r from-indigo-50 to-purple-50 border-indigo-500 shadow-lg') : 'bg-white border-slate-100 hover:border-indigo-300'}`}>
                             <div className="flex items-center justify-between">
                                <div className="flex items-center">
                                   <div className={`w-5 h-5 rounded-md border-2 mr-3 flex items-center justify-center ${isSelected ? (isExisting ? 'bg-amber-500 border-amber-500' : 'bg-indigo-600 border-indigo-600') : 'border-slate-200'}`}>
@@ -609,7 +678,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
 
                     <div className="flex justify-between items-center pt-6 border-t border-slate-100">
                       <button onClick={() => updateActiveConfig({ step: 'sheet' })} className="text-slate-400 font-black text-xs uppercase tracking-widest">← 返回选择工作表</button>
-                      <button onClick={confirmFile} className={`px-12 py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl transition-all ${hasDuplicateSelection ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-slate-900 text-white hover:bg-slate-800'}`}>
+                      <button onClick={confirmFile} className={`px-12 py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl transition-all transform hover:scale-105 duration-300 ${hasDuplicateSelection ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600' : 'bg-gradient-to-r from-slate-900 to-slate-800 text-white hover:from-slate-800 hover:to-slate-700'}`}>
                         {hasDuplicateSelection ? '确认覆盖并启用智能分类' : '锁定配置'}
                       </button>
                     </div>
@@ -618,12 +687,12 @@ const DataUpload: React.FC<DataUploadProps> = ({ onDataSync, existingPeriods, cu
               </div>
             </div>
           ) : (
-            <div className="h-full min-h-[500px] bg-slate-50 border-4 border-dashed border-slate-200 rounded-[3rem] flex flex-col items-center justify-center p-12 text-center">
-               <div className="w-20 h-20 bg-indigo-50 text-indigo-400 rounded-[2rem] flex items-center justify-center mb-6">
+            <div className="h-full min-h-[500px] bg-gradient-to-r from-indigo-50 to-purple-50 border-4 border-dashed border-indigo-200 rounded-[3rem] flex flex-col items-center justify-center p-12 text-center shadow-lg">
+               <div className="w-20 h-20 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-[2rem] flex items-center justify-center mb-6 shadow-xl">
                   <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
                </div>
-               <p className="font-black text-slate-600 text-lg uppercase">智能识别模式已激活</p>
-               <p className="text-xs font-medium text-slate-400 mt-2 max-w-sm">系统现在能自动识别店铺名称中的平台标识，支持在同一份报表中导入不同平台的店铺数据。</p>
+               <p className="font-black text-indigo-600 text-lg uppercase">智能识别模式已激活</p>
+               <p className="text-xs font-medium text-indigo-500 mt-2 max-w-sm">系统现在能自动识别店铺名称中的平台标识，支持在同一份报表中导入不同平台的店铺数据。</p>
             </div>
           )}
         </div>

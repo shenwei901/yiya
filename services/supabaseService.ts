@@ -1,11 +1,12 @@
-import { supabase } from './supabaseClient';
+import { getSupabaseClient } from './supabaseClient';
 import { RawRecord, FinancialEntry, ViewType } from '../types';
 
 // 原始记录相关操作
 export const supabaseRawRecords = {
   // 获取指定项目的所有原始记录
   async getByProject(projectId: string): Promise<RawRecord[]> {
-    const { data, error } = await supabase
+    const client = getSupabaseClient(projectId);
+    const { data, error } = await client
       .from('raw_records')
       .select('*')
       .eq('project_id', projectId);
@@ -28,6 +29,7 @@ export const supabaseRawRecords = {
 
   // 批量 upsert 原始记录
   async upsertBatch(records: RawRecord[], projectId: string): Promise<boolean> {
+    const client = getSupabaseClient(projectId);
     const formattedRecords = records.map(record => ({
       project_id: projectId,
       shop_name: record.shopName,
@@ -39,7 +41,7 @@ export const supabaseRawRecords = {
       completion_rate: record.completionRate || 0
     }));
 
-    const { error } = await supabase
+    const { error } = await client
       .from('raw_records')
       .upsert(formattedRecords, {
         onConflict: 'project_id, shop_name, period, platform'
@@ -55,7 +57,8 @@ export const supabaseRawRecords = {
 
   // 删除指定项目的所有原始记录
   async deleteByProject(projectId: string): Promise<boolean> {
-    const { error } = await supabase
+    const client = getSupabaseClient(projectId);
+    const { error } = await client
       .from('raw_records')
       .delete()
       .eq('project_id', projectId);
@@ -73,7 +76,8 @@ export const supabaseRawRecords = {
 export const supabaseFinancialEntries = {
   // 获取指定项目的所有财务记录
   async getByProject(projectId: string): Promise<Record<string, FinancialEntry>> {
-    const { data, error } = await supabase
+    const client = getSupabaseClient(projectId);
+    const { data, error } = await client
       .from('financial_entries')
       .select('*')
       .eq('project_id', projectId);
@@ -98,6 +102,7 @@ export const supabaseFinancialEntries = {
 
   // 批量 upsert 财务记录
   async upsertBatch(entries: Record<string, FinancialEntry>, projectId: string): Promise<boolean> {
+    const client = getSupabaseClient(projectId);
     const formattedEntries = Object.entries(entries).map(([key, entry]) => ({
       project_id: projectId,
       entry_key: key,
@@ -107,7 +112,7 @@ export const supabaseFinancialEntries = {
       commission_rate: entry.commissionRate
     }));
 
-    const { error } = await supabase
+    const { error } = await client
       .from('financial_entries')
       .upsert(formattedEntries, {
         onConflict: 'project_id, entry_key'
@@ -123,7 +128,8 @@ export const supabaseFinancialEntries = {
 
   // 删除指定项目的所有财务记录
   async deleteByProject(projectId: string): Promise<boolean> {
-    const { error } = await supabase
+    const client = getSupabaseClient(projectId);
+    const { error } = await client
       .from('financial_entries')
       .delete()
       .eq('project_id', projectId);
@@ -141,7 +147,8 @@ export const supabaseFinancialEntries = {
 export const supabaseViewStates = {
   // 获取指定项目的视图状态
   async getByProject(projectId: string): Promise<any> {
-    const { data, error } = await supabase
+    const client = getSupabaseClient(projectId);
+    const { data, error } = await client
       .from('view_states')
       .select('*')
       .eq('project_id', projectId)
@@ -167,7 +174,8 @@ export const supabaseViewStates = {
     filterPeriod: string;
     costManagerPeriod: string;
   }): Promise<boolean> {
-    const { error } = await supabase
+    const client = getSupabaseClient(projectId);
+    const { error } = await client
       .from('view_states')
       .upsert({
         project_id: projectId,
@@ -192,7 +200,8 @@ export const supabaseViewStates = {
 export const supabaseProjectStates = {
   // 获取当前项目ID
   async getCurrentProjectId(): Promise<string | null> {
-    const { data, error } = await supabase
+    const client = getSupabaseClient('yiya_shop'); // 默认使用怡芽项目的客户端
+    const { data, error } = await client
       .from('project_states')
       .select('current_project_id')
       .order('updated_at', { ascending: false })
@@ -209,7 +218,8 @@ export const supabaseProjectStates = {
 
   // 保存当前项目ID
   async saveCurrentProjectId(projectId: string): Promise<boolean> {
-    const { error } = await supabase
+    const client = getSupabaseClient('yiya_shop'); // 默认使用怡芽项目的客户端
+    const { error } = await client
       .from('project_states')
       .insert({
         current_project_id: projectId

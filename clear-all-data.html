@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>清除所有数据 - 未来女王项目</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .button {
+            display: block;
+            width: 100%;
+            padding: 18px;
+            margin: 15px 0;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .danger {
+            background-color: #ff4d4f;
+            color: white;
+        }
+        .danger:hover {
+            background-color: #ff7875;
+        }
+        .info {
+            background-color: #1890ff;
+            color: white;
+        }
+        .info:hover {
+            background-color: #40a9ff;
+        }
+        .status {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        .warning {
+            background-color: #fff7e6;
+            border-left: 4px solid #faad14;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>清除所有数据 - 未来女王项目</h1>
+        
+        <div class="warning">
+            <strong>警告：</strong>此操作将清除Supabase中的所有未来女王项目数据，包括原始记录和财务数据。请确保在执行此操作前已备份重要数据。
+        </div>
+        
+        <button class="button danger" onclick="clearAllSupabaseData()">
+            清除Supabase中的所有数据
+        </button>
+        
+        <button class="button danger" onclick="clearLocalStorage()">
+            清除本地存储数据
+        </button>
+        
+        <button class="button info" onclick="showStatus()">
+            查看当前状态
+        </button>
+        
+        <button class="button info" onclick="openApp()">
+            打开应用（重新上传数据）
+        </button>
+        
+        <div class="status" id="status">
+            点击按钮执行操作...
+        </div>
+    </div>
+    
+    <script>
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+        
+        function clearAllSupabaseData() {
+            if (confirm('确定要清除Supabase中的所有未来女王项目数据吗？此操作不可撤销！')) {
+                updateStatus('正在清除Supabase中的所有数据...');
+                
+                // 配置Supabase客户端
+                const supabaseUrl = 'https://thgvpgjjblouqsaoakvh.supabase.co';
+                const supabaseAnonKey = 'sb_publishable_xLMo6e42y-MKUfAIDdloLw_E83lwdmI';
+                
+                // 动态加载Supabase SDK
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+                script.onload = async function() {
+                    try {
+                        // 创建Supabase客户端
+                        const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+                        
+                        // 删除未来女王项目的原始记录
+                        updateStatus('正在删除未来女王原始记录...');
+                        const { error: deleteError1 } = await supabase
+                            .from('future_queen_raw_records')
+                            .delete()
+                            .neq('id', ''); // 删除所有记录
+                        
+                        if (deleteError1) {
+                            updateStatus('删除原始记录时出错: ' + deleteError1.message);
+                        } else {
+                            updateStatus('已成功删除未来女王原始记录');
+                        }
+                        
+                        // 删除未来女王项目的财务条目
+                        updateStatus('正在删除未来女王财务条目...');
+                        const { error: deleteError2 } = await supabase
+                            .from('future_queen_financial_entries')
+                            .delete()
+                            .neq('id', ''); // 删除所有记录
+                        
+                        if (deleteError2) {
+                            updateStatus('删除财务条目时出错: ' + deleteError2.message);
+                        } else {
+                            updateStatus('已成功删除未来女王财务条目');
+                        }
+                        
+                        updateStatus('Supabase中的所有未来女王数据已清除！\n\n现在您可以重新上传数据了。');
+                    } catch (error) {
+                        updateStatus('清除Supabase数据时出错: ' + error.message);
+                    }
+                };
+                script.onerror = function() {
+                    updateStatus('加载Supabase SDK失败');
+                };
+                document.head.appendChild(script);
+            }
+        }
+        
+        function clearLocalStorage() {
+            if (confirm('确定要清除本地存储的所有数据吗？')) {
+                // 清除所有localStorage数据
+                localStorage.clear();
+                updateStatus('本地存储数据已清除！\n\n现在您可以重新上传数据了。');
+            }
+        }
+        
+        function showStatus() {
+            let status = '当前状态：\n\n';
+            
+            // 检查localStorage
+            status += '本地存储数据：\n';
+            if (localStorage.length > 0) {
+                status += `共 ${localStorage.length} 项数据\n`;
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key) {
+                        status += `- ${key}\n`;
+                    }
+                }
+            } else {
+                status += '无数据\n';
+            }
+            
+            status += '\nSupabase数据：\n';
+            status += '需要通过Supabase控制台或API查询\n';
+            
+            update

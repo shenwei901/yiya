@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试修复效果</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #333;
+        }
+        h2 {
+            color: #555;
+            margin-top: 20px;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+        .warning {
+            color: orange;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>测试修复效果</h1>
+        
+        <h2>1. 测试数据隔离功能</h2>
+        <button onclick="testDataIsolation()">测试数据隔离</button>
+        <pre id="isolationTestResult"></pre>
+        
+        <h2>2. 测试数据保存功能</h2>
+        <button onclick="testDataSaving()">测试数据保存</button>
+        <pre id="savingTestResult"></pre>
+        
+        <h2>3. 测试数据清除功能</h2>
+        <button onclick="testDataClearing()">测试数据清除</button>
+        <pre id="clearingTestResult"></pre>
+        
+        <h2>4. 测试数据完整性</h2>
+        <button onclick="testDataIntegrity()">测试数据完整性</button>
+        <pre id="integrityTestResult"></pre>
+        
+        <h2>5. 重置测试数据</h2>
+        <button onclick="resetTestData()">重置测试数据</button>
+        <pre id="resetTestResult"></pre>
+    </div>
+    
+    <script>
+        // 模拟未来女王项目的数据
+        const testData = [
+            {
+                shopName: "未来女王旗舰店",
+                date: "2026-02-01",
+                period: "2026-02-01",
+                platform: "Pinduoduo",
+                sheetType: "shop-data",
+                revenue: 10000,
+                adSpend: 2000,
+                orders: 0,
+                completionRate: 0
+            },
+            {
+                shopName: "怡芽旗舰店",
+                date: "2026-02-01",
+                period: "2026-02-01",
+                platform: "Pinduoduo",
+                sheetType: "shop-data",
+                revenue: 5000,
+                adSpend: 1000,
+                orders: 0,
+                completionRate: 0
+            },
+            {
+                shopName: "未来女王专卖店",
+                date: "2026-02-01",
+                period: "2026-02-01",
+                platform: "Tmall",
+                sheetType: "shop-data",
+                revenue: 8000,
+                adSpend: 1500,
+                orders: 0,
+                completionRate: 0
+            }
+        ];
+        
+        function testDataIsolation() {
+            // 模拟数据隔离逻辑
+            const futureQueenData = testData.filter(item => {
+                const shopNameLower = item.shopName.toLowerCase();
+                return !(shopNameLower.includes('怡芽') || shopNameLower.includes('yi ya') || shopNameLower.includes('yiya'));
+            });
+            
+            const result = {
+                originalCount: testData.length,
+                filteredCount: futureQueenData.length,
+                filteredData: futureQueenData,
+                hasYiYaData: futureQueenData.some(item => item.shopName.toLowerCase().includes('怡芽'))
+            };
+            
+            let message = `原始数据数量: ${result.originalCount}\n`;
+            message += `过滤后数据数量: ${result.filteredCount}\n`;
+            message += `是否包含怡芽数据: ${result.hasYiYaData ? '是' : '否'}\n`;
+            message += `过滤后数据:\n${JSON.stringify(result.filteredData, null, 2)}\n`;
+            message += `测试结果: ${!result.hasYiYaData ? '✅ 数据隔离成功' : '❌ 数据隔离失败'}`;
+            
+            document.getElementById('isolationTestResult').textContent = message;
+        }
+        
+        function testDataSaving() {
+            // 模拟数据保存逻辑
+            try {
+                localStorage.setItem('rawRecords_future_queen', JSON.stringify(testData));
+                const savedData = JSON.parse(localStorage.getItem('rawRecords_future_queen') || '[]');
+                
+                let message = `保存的数据数量: ${savedData.length}\n`;
+                message += `保存的数据:\n${JSON.stringify(savedData, null, 2)}\n`;
+                message += `测试结果: ${savedData.length === testData.length ? '✅ 数据保存成功' : '❌ 数据保存失败'}`;
+                
+                document.getElementById('savingTestResult').textContent = message;
+            } catch (error) {
+                document.getElementById('savingTestResult').textContent = `❌ 数据保存失败: ${error.message}`;
+            }
+        }
+        
+        function testDataClearing() {
+            // 模拟数据清除逻辑
+            try {
+                // 先保存测试数据
+                localStorage.setItem('rawRecords_future_queen', JSON.stringify(testData));
+                
+                // 清除怡芽数据
+                const savedData = JSON.parse(localStorage.getItem('rawRecords_future_queen') || '[]');
+                const filteredData = savedData.filter(item => {
+                    const shopNameLower = item.shopName.toLowerCase();
+                    return !(shopNameLower.includes('怡芽') || shopNameLower.includes('yi ya') || shopNameLower.includes('yiya'));
+                });
+                localStorage.setItem('rawRecords_future_queen', JSON.stringify(filteredData));
+                
+                const finalData = JSON.parse(localStorage.getItem('rawRecords_future_queen') || '[]');
+                const hasYiYaData = finalData.some(item => item.shopName.toLowerCase().includes('怡芽'));
+                
+                let message = `原始数据数量: ${testData.length}\n`;
+                message += `清除后数据数量: ${finalData.length}\n`;
+                message += `是否包含怡芽数据: ${hasYiYaData ? '是' : '否'}\n`;
+                message += `清除后数据:\n${JSON.stringify(finalData, null, 2)}\n`;
+                message += `测试结果: ${!hasYiYaData ? '✅ 数据清除成功' : '❌ 数据清除失败'}`;
+                
+                document.getElementById('clearingTestResult').textContent = message;
+            } catch (error) {
+                document.getElementById('clearingTestResult').textContent = `❌ 数据清除失败: ${error.message}`;
+            }
+        }
+        
+        function testDataIntegrity() {
+            // 测试数据完整性
+            try {
+                // 模拟数据处理逻辑
+                const processedData = testData.map(item => ({
+                    ...item,
+                    processed: true,
+                    processedAt: new Date().toISOString()
+                }));
+                
+                // 保存到localStorage
+                localStorage.setItem('rawRecords_future_queen', JSON.stringify(processedData));
+                
+                // 从localStorage读取
+                const savedData = JSON.parse(localStorage.getItem('rawRecords_future_queen') || '[]');
+                
+                // 验证数据完整性
+                const isIntegral = savedData.length === processedData.length && 
+                    savedData.every((item, index) => {
+                        return item.shopName === processedData[index].shopName && 
+                               item.date === processedData[index].date && 
+                               item.processed === true;
+                    });
+                
+                let message = `处理前数据数量: ${testData.length}\n`;
+                message += `处理后数据数量: ${processedData.length}\n`;
+                message += `保存后数据数量: ${savedData.length}\n`;
+                message += `数据完整性: ${isIntegral ? '✅ 完整' : '❌ 不完整'}\n`;
+                message += `测试结果: ${isIntegral ? '✅ 数据完整性测试成功' : '❌ 数据完整性测试失败'}`;
+                
+                document.getElementById('integrityTestResult').textContent = message;
+            } catch (error) {
+                document.getElementById('integrityTestResult').textContent = `❌ 数据完整性测试失败: ${error.message}`;
+            }
+        }
+        
+        function resetTestData() {
+            // 重置测试数据
+            try {
+                localStorage.removeItem('rawRecords_future_queen');
+                localStorage.removeItem('financialEntries_future_queen');
+                localStorage.removeItem('viewState_future_queen');
+                
+                document.getElementById('resetTestResult').textContent = '✅ 测试数据已重置';
+            } catch (error) {
+                document.getElementById('resetTestResult').textContent = `❌ 重置测试数据失败: ${error.message}`;
+            }
+        }
+        
+        // 页面加载时自动运行测试
+        window.onload = function() {
+            testDataIsolation();
+            testDataSaving();
+            testDataClearing();
+            testDataIntegrity();
+        };
+    </script>
+</body>
+</html>

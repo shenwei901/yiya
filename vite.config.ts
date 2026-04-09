@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { resolve } from 'path'
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  base: './', // 使用相对路径，确保部署后资源正确加载
   server: {
     // 端口配置
     port: 3000, // 默认端口
@@ -40,7 +42,9 @@ export default defineConfig({
   resolve: {
     // 解析配置
     alias: {
-      '@': '/src'
+      '@': resolve(__dirname, './src'),
+      '@components': resolve(__dirname, './components'),
+      '@services': resolve(__dirname, './services')
     },
     extensions: ['.tsx', '.ts', '.jsx', '.js', '.json']
   }

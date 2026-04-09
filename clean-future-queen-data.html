@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>清理未来女王项目数据</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        h2 {
+            color: #555;
+            margin-top: 0;
+        }
+        pre {
+            background-color: #f8f8f8;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .btn {
+            margin: 5px;
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn:hover {
+            background-color: #0069d9;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        .stats {
+            background-color: #e7f3ff;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .alert {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>清理未来女王项目数据</h1>
+        
+        <div class="section">
+            <h2>当前数据状态</h2>
+            <div class="stats" id="stats"></div>
+            <pre id="current-data"></pre>
+        </div>
+        
+        <div class="section">
+            <h2>清理操作</h2>
+            <button class="btn" onclick="checkData()">检查数据</button>
+            <button class="btn" onclick="filterData()">过滤怡芽数据</button>
+            <button class="btn btn-danger" onclick="clearData()">清空所有数据</button>
+            <button class="btn" onclick="reloadPage()">重新加载</button>
+        </div>
+        
+        <div class="section">
+            <h2>清理结果</h2>
+            <div id="result"></div>
+            <pre id="filtered-data"></pre>
+        </div>
+    </div>
+    
+    <script>
+        // 怡芽相关关键词
+        const yiYaKeywords = ['怡芽', 'yi ya', 'yiya', 'yummy', 'kosmo', 'yummykosmo'];
+        
+        // 未来女王店铺关键词
+        const futureQueenKeywords = ['smileeras', 'futurequeen', '未来女王'];
+        
+        // 检查数据
+        function checkData() {
+            const rawRecordsKey = 'rawRecords_future_queen';
+            const financialEntriesKey = 'financialEntries_future_queen';
+            
+            const rawRecords = localStorage.getItem(rawRecordsKey);
+            const financialEntries = localStorage.getItem(financialEntriesKey);
+            
+            let rawRecordsData = [];
+            let financialEntriesData = {};
+            
+            try {
+                if (rawRecords) {
+                    rawRecordsData = JSON.parse(rawRecords);
+                }
+                if (financialEntries) {
+                    financialEntriesData = JSON.parse(financialEntries);
+                }
+            } catch (e) {
+                console.error('解析数据失败:', e);
+            }
+            
+            // 统计数据
+            const statsDiv = document.getElementById('stats');
+            statsDiv.innerHTML = `
+                <strong>原始记录数:</strong> ${rawRecordsData.length}<br>
+                <strong>财务条目数:</strong> ${Object.keys(financialEntriesData).length}
+            `;
+            
+            // 显示数据
+            const dataDiv = document.getElementById('current-data');
+            dataDiv.textContent = JSON.stringify({
+                rawRecords: rawRecordsData,
+                financialEntries: financialEntriesData
+            }, null, 2);
+            
+            // 检查怡芽数据
+            const yiYaData = rawRecordsData.filter(record => {
+                const shopName = (record.shopName || '').toLowerCase();
+                return yiYaKeywords.some(keyword => shopName.includes(keyword));
+            });
+            
+            // 检查未来女王数据
+            const futureQueenData = rawRecordsData.filter(record => {
+                const shopName = (record.shopName || '').toLowerCase();
+                return futureQueenKeywords.some(keyword => shopName.includes(keyword));
+            });
+            
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `
+                <div class="alert ${yiYaData.length > 0 ? 'alert-danger' : 'alert-success'}">
+                    <strong>怡芽相关数据:</strong> ${yiYaData.length} 条
+                    ${yiYaData.length > 0 ? '<br>店铺: ' + yiYaData.map(d => d.shopName).join(', ') : ''}
+                </div>
+                <div class="alert ${futureQueenData.length > 0 ? 'alert-success' : 'alert-danger'}">
+                    <strong>未来女王店铺数据:</strong> ${futureQueenData.length} 条
+                    ${futureQueenData.length > 0 ? '<br>店铺: ' + futureQueenData.map(d => d.shopName).join(', ') : ''}
+                </div>
+            `;
+        }
+        
+        // 过滤怡芽数据
+        function filterData() {
+            const rawRecordsKey = 'rawRecords_future_queen';
+            const financialEntriesKey = 'financialEntries_future_queen';
+            
+            let rawRecordsData = [];
+            let financialEntriesData = {};
+            
+            try {
+                const rawRecords = localStorage.getItem(rawRecordsKey);
+                const financialEntries = localStorage.getItem(financialEntriesKey);
+                
+                if (rawRecords) {
+                    rawRecordsData = JSON.parse(rawRecords);
+                }
+                if (financialEntries) {
+                    financialEntriesData = JSON.parse(financialEntries);
+                }
+            } catch (e) {
+                console.error('解析数据失败:', e);
+            }
+            
+            // 过滤怡芽相关的原始记录
+            const filteredRawRecords = rawRecordsData.filter(record => {
+                const shopName = (record.shopName || '').toLowerCase();
+                const isYiYaData = yiYaKeywords.some(keyword => shopName.includes(keyword));
+                return !isYiYaData;
+            });
+            
+            // 过滤怡芽相关的财务条目
+            const filteredFinancialEntries = {};
+            Object.entries(financialEntriesData).forEach(([key, entry]) => {
+                const keyLower = key.toLowerCase();
+                const isYiYaData = yiYaKeywords.some(keyword => keyLower.includes(keyword));
+                if (!isYiYaData) {
+                    filteredFinancialEntries[key] = entry;
+                }
+            });
+            
+            // 保存过滤后的数据
+            localStorage.setItem(rawRecordsKey, JSON.stringify(filteredRawRecords));
+            localStorage.setItem(financialEntriesKey, JSON.stringify(filteredFinancialEntries));
+            
+            // 显示过滤后的数据
+            const dataDiv = document.getElementById('filtered-data');
+            dataDiv.textContent = JSON.stringify({
+                rawRecords: filteredRawRecords,
+                financialEntries: filteredFinancialEntries
+            }, null, 2);
+            
+            // 显示结果
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `
+                <div class="alert alert-success">
+                    <strong>清理完成!</strong><br>
+                    原始记录: ${rawRecordsData.length} → ${filteredRawRecords.length}<br>
+                    财务条目: ${Object.keys(financialEntriesData).length} → ${Object.keys(filteredFinancialEntries).length}
+                </div>
+            `;
+            
+            // 重新检查数据
+            checkData();
+        }
+        
+        // 清空所有数据
+        function clearData() {
+            if (confirm('确定要清空未来女王项目的所有数据吗？')) {
+                const rawRecordsKey = 'rawRecords_future_queen';
+                const financialEntriesKey = 'financialEntries_future_queen';
+                
+                localStorage.removeItem(rawRecordsKey);
+                localStorage.removeItem(financialEntriesKey);

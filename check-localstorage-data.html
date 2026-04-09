@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>检查本地存储数据</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        h2 {
+            color: #555;
+            margin-top: 0;
+        }
+        pre {
+            background-color: #f8f8f8;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .filter-btn {
+            margin: 5px;
+            padding: 5px 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .filter-btn:hover {
+            background-color: #0069d9;
+        }
+        .stats {
+            background-color: #e7f3ff;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>本地存储数据检查</h1>
+        
+        <div class="section">
+            <h2>未来女王项目数据</h2>
+            <div class="stats" id="future-queen-stats"></div>
+            <button class="filter-btn" onclick="filterFutureQueenData()">过滤怡芽数据</button>
+            <button class="filter-btn" onclick="showAllFutureQueenData()">显示所有数据</button>
+            <button class="filter-btn" onclick="clearFutureQueenData()">清空未来女王数据</button>
+            <pre id="future-queen-data"></pre>
+        </div>
+        
+        <div class="section">
+            <h2>怡芽项目数据</h2>
+            <div class="stats" id="yiya-stats"></div>
+            <pre id="yiya-data"></pre>
+        </div>
+        
+        <div class="section">
+            <h2>其他本地存储数据</h2>
+            <pre id="other-data"></pre>
+        </div>
+    </div>
+    
+    <script>
+        // 加载未来女王项目数据
+        function loadFutureQueenData() {
+            const rawRecordsKey = 'rawRecords_future_queen';
+            const financialEntriesKey = 'financialEntries_future_queen';
+            
+            const rawRecords = localStorage.getItem(rawRecordsKey);
+            const financialEntries = localStorage.getItem(financialEntriesKey);
+            
+            let rawRecordsData = [];
+            let financialEntriesData = {};
+            
+            try {
+                if (rawRecords) {
+                    rawRecordsData = JSON.parse(rawRecords);
+                }
+                if (financialEntries) {
+                    financialEntriesData = JSON.parse(financialEntries);
+                }
+            } catch (e) {
+                console.error('解析数据失败:', e);
+            }
+            
+            // 统计数据
+            const statsDiv = document.getElementById('future-queen-stats');
+            statsDiv.innerHTML = `
+                <strong>原始记录数:</strong> ${rawRecordsData.length}<br>
+                <strong>财务条目数:</strong> ${Object.keys(financialEntriesData).length}
+            `;
+            
+            // 显示数据
+            const dataDiv = document.getElementById('future-queen-data');
+            dataDiv.textContent = JSON.stringify({
+                rawRecords: rawRecordsData,
+                financialEntries: financialEntriesData
+            }, null, 2);
+        }
+        
+        // 加载怡芽项目数据
+        function loadYiyaData() {
+            const rawRecordsKey = 'rawRecords_yiya_shop';
+            const financialEntriesKey = 'financialEntries_yiya_shop';
+            
+            const rawRecords = localStorage.getItem(rawRecordsKey);
+            const financialEntries = localStorage.getItem(financialEntriesKey);
+            
+            let rawRecordsData = [];
+            let financialEntriesData = {};
+            
+            try {
+                if (rawRecords) {
+                    rawRecordsData = JSON.parse(rawRecords);
+                }
+                if (financialEntries) {
+                    financialEntriesData = JSON.parse(financialEntries);
+                }
+            } catch (e) {
+                console.error('解析数据失败:', e);
+            }
+            
+            // 统计数据
+            const statsDiv = document.getElementById('yiya-stats');
+            statsDiv.innerHTML = `
+                <strong>原始记录数:</strong> ${rawRecordsData.length}<br>
+                <strong>财务条目数:</strong> ${Object.keys(financialEntriesData).length}
+            `;
+            
+            // 显示数据
+            const dataDiv = document.getElementById('yiya-data');
+            dataDiv.textContent = JSON.stringify({
+                rawRecords: rawRecordsData,
+                financialEntries: financialEntriesData
+            }, null, 2);
+        }
+        
+        // 加载其他本地存储数据
+        function loadOtherData() {
+            const otherData = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && !key.includes('rawRecords_') && !key.includes('financialEntries_')) {
+                    try {
+                        otherData[key] = JSON.parse(localStorage.getItem(key));
+                    } catch (e) {
+                        otherData[key] = localStorage.getItem(key);
+                    }
+                }
+            }
+            
+            const dataDiv = document.getElementById('other-data');
+            dataDiv.textContent = JSON.stringify(otherData, null, 2);
+        }
+        
+        // 过滤未来女王数据中的怡芽数据
+        function filterFutureQueenData() {
+            const rawRecordsKey = 'rawRecords_future_queen';
+            const financialEntriesKey = 'financialEntries_future_queen';
+            
+            let rawRecordsData = [];
+            let financialEntriesData = {};
+            
+            try {
+                const rawRecords = localStorage.getItem(rawRecordsKey);
+                const financialEntries = localStorage.getItem(financialEntriesKey);
+                
+                if (rawRecords) {
+                    rawRecordsData = JSON.parse(rawRecords);
+                }
+                if (financialEntries) {
+                    financialEntriesData = JSON.parse(financialEntries);
+                }
+            } catch (e) {
+                console.error('解析数据失败:', e);
+            }
+            
+            // 过滤怡芽相关的原始记录
+            const yiYaKeywords = ['怡芽', 'yi ya', 'yiya', 'yummy', 'kosmo', 'yummykosmo'];
+            const filteredRawRecords = rawRecordsData.filter(record => {
+                const shopName = (record.shopName || '').toLowerCase();
+                const period = (record.period || '').toLowerCase();
+                const hasYiYaData = yiYaKeywords.some(keyword => shopName.includes(keyword));
+                const hasYiYaPeriod = period.includes('怡芽') || period.includes('yi ya') || period.includes('yiya');
+                const hasYiYaPattern = period.includes('去退款');
+                const isYiYaPeriodFormat = /\d+月\d+号完成/.test(period) || /\d+月\d+号/.test(period);
+                
+                return !hasYiYaData && !hasYiYaPeriod && !hasYiYaPattern && !isYiYaPeriodFormat;
+            });
+            
+            // 过滤怡芽相关的财务条目
+            const filteredFinancialEntries = {};
+            Object.entries(financialEntriesData).forEach(([key, entry]) => {
+                const keyLower = key.toLowerCase();
+                const hasYiYaPattern = keyLower.includes('去退款') || yiYaKeywords.some(keyword => keyLower.includes(keyword));
+                const hasYiYaPeriodFormat = /\d+月\d+号完成/.test(key) || /\d+月\d+号/.test(key);
+                
+                if (!hasYiYaPattern && !hasYiYaPeriodFormat) {
+                    filteredFinancialEntries[key] = entry;
+                }
+            });
+            
+            // 显示过滤后的数据
+            const dataDiv = document.getElementById('future-queen-data');
+            dataDiv.textContent = JSON.stringify({
+                rawRecords: filteredRawRecords,
+                financialEntries: filteredFinancialEntries
+            }, null, 2);
+            
+            // 更新统计
+            const statsDiv = document.getElementById('future-queen-stats');
+            statsDiv.innerHTML = `
+                <strong>原始记录数 (过滤前):</strong> ${rawRecordsData.length}<br>
+                <strong>原始记录数 (过滤后):</strong> ${filteredRawRecords.length}<br>
+                <strong>财务条目数 (过滤前):</strong> ${Object.keys(financialEntriesData).length}<br>
+                <strong>财务条目数 (过滤后):</strong> ${Object.keys(filteredFinancialEntries).length}
+            `;
+        }
+        
+        // 显示所有未来女王数据
+        function showAllFutureQueenData() {
+            loadFutureQueenData();
+        }
+        
+        // 清空未来女王数据
+        function clearFutureQueenData() {
+            if (confirm('确定要清空未来女王项目的所有数据吗？')) {
+                localStorage.removeItem('rawRecords_future_queen');
+                localStorage.removeItem('financialEntries_future_queen');
+                loadFutureQueenData();
+                alert('未来女王项目数据已清空');
+            }
+        }
+        
+        // 页面加载时执行
+        window.onload = function() {
+            loadFutureQueenData();
+            loadYiyaData();
+            loadOtherData();
+        };
+    </script>
+</body>
+</html>

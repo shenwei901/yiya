@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>检查localStorage数据</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #333;
+        }
+        h2 {
+            color: #555;
+            margin-top: 20px;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>检查localStorage数据</h1>
+        
+        <h2>1. 检查未来女王项目的原始记录</h2>
+        <button onclick="checkFutureQueenData()">检查未来女王数据</button>
+        <pre id="futureQueenData"></pre>
+        
+        <h2>2. 检查是否存在怡芽数据</h2>
+        <button onclick="checkYiYaData()">检查怡芽数据</button>
+        <pre id="yiYaData"></pre>
+        
+        <h2>3. 检查所有项目的数据</h2>
+        <button onclick="checkAllData()">检查所有数据</button>
+        <pre id="allData"></pre>
+        
+        <h2>4. 清除未来女王项目的怡芽数据</h2>
+        <button onclick="clearYiYaData()">清除怡芽数据</button>
+        <pre id="clearResult"></pre>
+        
+        <h2>5. 清除所有项目的怡芽数据</h2>
+        <button onclick="clearAllYiYaData()">清除所有项目的怡芽数据</button>
+        <pre id="clearAllYiYaResult"></pre>
+        
+        <h2>6. 强制重置未来女王项目数据</h2>
+        <button onclick="resetFutureQueenData()">强制重置未来女王项目数据</button>
+        <pre id="resetResult"></pre>
+        
+        <h2>7. 清空所有项目的所有数据</h2>
+        <button onclick="clearAllData()">清空所有数据</button>
+        <pre id="clearAllResult"></pre>
+    </div>
+    
+    <script>
+        function checkFutureQueenData() {
+            const rawRecords = JSON.parse(localStorage.getItem('rawRecords_future_queen') || '[]');
+            document.getElementById('futureQueenData').textContent = `未来女王项目原始记录数量: ${rawRecords.length}\n\n最新的5条记录:\n${JSON.stringify(rawRecords.slice(-5), null, 2)}`;
+        }
+        
+        function checkYiYaData() {
+            const rawRecords = JSON.parse(localStorage.getItem('rawRecords_future_queen') || '[]');
+            const yiYaRecords = rawRecords.filter(r => r.shopName && (r.shopName.toLowerCase().includes('怡芽') || r.shopName.toLowerCase().includes('yiya')));
+            document.getElementById('yiYaData').textContent = `未来女王项目中怡芽数据数量: ${yiYaRecords.length}\n\n怡芽数据:\n${JSON.stringify(yiYaRecords, null, 2)}`;
+        }
+        
+        function checkAllData() {
+            const keys = Object.keys(localStorage);
+            let allData = '';
+            keys.forEach(key => {
+                try {
+                    const value = JSON.parse(localStorage.getItem(key));
+                    if (Array.isArray(value)) {
+                        allData += `${key}: ${value.length} 条记录\n`;
+                    } else if (typeof value === 'object') {
+                        allData += `${key}: ${Object.keys(value).length} 个键值对\n`;
+                    } else {
+                        allData += `${key}: ${value}\n`;
+                    }
+                } catch (e) {
+                    allData += `${key}: 无法解析\n`;
+                }
+            });
+            document.getElementById('allData').textContent = allData;
+        }
+        
+        function clearYiYaData() {
+            const rawRecords = JSON.parse(localStorage.getItem('rawRecords_future_queen') || '[]');
+            const filteredRecords = rawRecords.filter(r => !r.shopName || !(r.shopName.toLowerCase().includes('怡芽') || r.shopName.toLowerCase().includes('yiya')));
+            localStorage.setItem('rawRecords_future_queen', JSON.stringify(filteredRecords));
+            document.getElementById('clearResult').textContent = `已清除怡芽数据，剩余记录数量: ${filteredRecords.length}`;
+            // 重新检查数据
+            checkFutureQueenData();
+            checkYiYaData();
+        }
+        
+        function clearAllYiYaData() {
+            let totalCleared = 0;
+            const keys = Object.keys(localStorage);
+            keys.forEach(key => {
+                if (key.startsWith('rawRecords_')) {
+                    const rawRecords = JSON.parse(localStorage.getItem(key) || '[]');
+                    const filteredRecords = rawRecords.filter(r => !r.shopName || !(r.shopName.toLowerCase().includes('怡芽') || r.shopName.toLowerCase().includes('yiya')));
+                    if (filteredRecords.length !== rawRecords.length) {
+                        localStorage.setItem(key, JSON.stringify(filteredRecords));
+                        totalCleared += rawRecords.length - filteredRecords.length;
+                    }
+                }
+            });
+            document.getElementById('clearAllYiYaResult').textContent = `已清除所有项目的怡芽数据，总共清除: ${totalCleared} 条记录`;
+            // 重新检查数据
+            checkFutureQueenData();
+            checkYiYaData();
+            checkAllData();
+        }
+        
+        function resetFutureQueenData() {
+            if (confirm('确定要重置未来女王项目的所有数据吗？此操作不可撤销！')) {
+                localStorage.removeItem('rawRecords_future_queen');
+                localStorage.removeItem('financialEntries_future_queen');
+                localStorage.removeItem('viewState_future_queen');
+                document.getElementById('resetResult').textContent = '已成功重置未来女王项目的所有数据';
+                // 重新检查数据
+                checkFutureQueenData();
+                checkYiYaData();
+                checkAllData();
+            }
+        }
+        
+        function clearAllData() {
+            if (confirm('确定要清空所有项目的所有数据吗？此操作不可撤销！')) {
+                const keys = Object.keys(localStorage);
+                keys.forEach(key => {
+                    localStorage.removeItem(key);
+                });
+                document.getElementById('clearAllResult').textContent = '已成功清空所有项目的所有数据';
+                // 重新检查数据
+                checkFutureQueenData();
+                checkYiYaData();
+                checkAllData();
+            }
+        }
+        
+        // 页面加载时自动检查
+        window.onload = function() {
+            checkFutureQueenData();
+            checkYiYaData();
+            checkAllData();
+        };
+    </script>
+</body>
+</html>

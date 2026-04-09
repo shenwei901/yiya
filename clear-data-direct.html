@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>直接清除数据工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        .info {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        button {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #c82333;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            border: 1px solid #c3e6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>直接清除数据工具</h1>
+        <div class="info" id="info">
+正在初始化...
+        </div>
+        <button onclick="clearAllData()">强制清除所有数据</button>
+    </div>
+
+    <script>
+        function updateInfo(message) {
+            document.getElementById('info').textContent += message + '\n';
+        }
+
+        function clearAllData() {
+            if (!confirm('确定要强制清除所有数据吗？此操作不可撤销！')) {
+                return;
+            }
+
+            updateInfo('=== 强制清除所有数据 ===');
+            updateInfo('当前时间: ' + new Date().toLocaleString());
+
+            // 清除 localStorage
+            updateInfo('清除 localStorage...');
+            localStorage.clear();
+
+            // 清除 sessionStorage
+            updateInfo('清除 sessionStorage...');
+            sessionStorage.clear();
+
+            // 验证清除结果
+            updateInfo('\n=== 验证清除结果 ===');
+            updateInfo('localStorage 长度: ' + localStorage.length);
+            updateInfo('sessionStorage 长度: ' + sessionStorage.length);
+
+            updateInfo('\n=== 清除完成 ===');
+            updateInfo('所有数据已清除');
+            updateInfo('请关闭所有浏览器标签页，然后重新打开应用');
+
+            // 显示成功消息
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.innerHTML = '<strong>成功!</strong> 所有数据已清除。请关闭所有浏览器标签页，然后重新打开应用。';
+            document.body.appendChild(successDiv);
+        }
+
+        // 初始化
+        window.onload = function() {
+            updateInfo('工具已准备就绪');
+            updateInfo('当前时间: ' + new Date().toLocaleString());
+            updateInfo('localStorage 项目数: ' + localStorage.length);
+            updateInfo('sessionStorage 项目数: ' + sessionStorage.length);
+            updateInfo('\n点击按钮开始清除数据');
+        };
+    </script>
+</body>
+</html>

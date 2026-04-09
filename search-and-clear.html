@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据搜索和清除工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        .info {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #0069d9;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        .btn-success {
+            background-color: #28a745;
+        }
+        .btn-success:hover {
+            background-color: #218838;
+        }
+        .keyword-list {
+            background-color: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+        .keyword-list span {
+            background-color: #007bff;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-right: 5px;
+            margin-bottom: 5px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>数据搜索和清除工具</h1>
+        <div class="keyword-list">
+            <strong>搜索关键词：</strong>
+            <span>怡芽</span>
+            <span>京东</span>
+            <span>JD</span>
+            <span>4月20</span>
+            <span>4月20号</span>
+        </div>
+        <div class="info" id="info">
+正在初始化...
+        </div>
+        <button onclick="searchRelatedData()">搜索相关数据</button>
+        <button onclick="clearRelatedData()" class="btn-danger">清除相关数据</button>
+        <button onclick="showAllKeys()">查看所有存储键</button>
+        <button onclick="clearAllData()" class="btn-danger">清除所有数据（危险）</button>
+    </div>
+
+    <script>
+        const keywords = ['怡芽', '京东', 'JD', '4月20', '4月20号'];
+
+        function updateInfo(message) {
+            document.getElementById('info').textContent += message + '\n';
+        }
+
+        function containsAnyKeyword(text, keywords) {
+            if (!text) return false;
+            return keywords.some(keyword => text.includes(keyword));
+        }
+
+        function searchRelatedData() {
+            updateInfo('=== 开始搜索相关数据 ===');
+            updateInfo('搜索关键词: ' + keywords.join(', '));
+
+            let foundCount = 0;
+
+            // 搜索 localStorage
+            updateInfo('\n=== 搜索 localStorage ===');
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                
+                if (containsAnyKeyword(key, keywords)) {
+                    updateInfo('\n找到相关键: ' + key);
+                    const value = localStorage.getItem(key);
+                    if (value) {
+                        if (value.length > 1000) {
+                            updateInfo('值: [长字符串，长度: ' + value.length + ']');
+                        } else {
+                            updateInfo('值: ' + value);
+                        }
+                    }
+                    foundCount++;
+                }
+
+                // 检查值内容
+                const value = localStorage.getItem(key);
+                if (value && containsAnyKeyword(value, keywords)) {
+                    updateInfo('\n键 "' + key + '" 的值包含关键词');
+                    try {
+                        const parsed = JSON.parse(value);
+                        if (Array.isArray(parsed)) {
+                            const relatedItems = parsed.filter(item => 
+                                containsAnyKeyword(JSON.stringify(item), keywords)
+                            );
+                            updateInfo('找到相关项目数量: ' + relatedItems.length);
+                            relatedItems.slice(0, 5).forEach((item, index) => {
+                                updateInfo(`项目 ${index + 1}: ${JSON.stringify(item)}`);
+                            });
+                        } else if (typeof parsed === 'object') {
+                            const relatedKeys = Object.keys(parsed).filter(k => 
+                                containsAnyKeyword(k, keywords) || containsAnyKeyword(JSON.stringify(parsed[k]), keywords)
+                            );
+                            updateInfo('找到相关键数量: ' + relatedKeys.length);
+                            relatedKeys.slice(0, 5).forEach(k => {
+                                updateInfo(`${k}: ${JSON.stringify(parsed[k])}`);
+                            });
+                        }
+                    } catch (e) {
+                        updateInfo('值: ' + (value.length > 500 ? value.substring(0, 500) + '...' : value));
+                    }
+                    foundCount++;
+                }
+            }
+
+            // 搜索 sessionStorage
+            updateInfo('\n=== 搜索 sessionStorage ===');
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const key = sessionStorage.key(i);
+                
+                if (containsAnyKeyword(key, keywords)) {
+                    updateInfo('\n找到相关键: ' + key);
+                    const value = sessionStorage.getItem(key);
+                    if (value) {
+                        updateInfo('值: ' + (value.length > 500 ? value.substring(0, 500) + '...' : value));
+                    }
+                    foundCount++;
+                }
+
+                // 检查值内容
+                const value = sessionStorage.getItem(key);
+                if (value && containsAnyKeyword(value, keywords)) {
+                    updateInfo('\n键 "' + key + '" 的值包含关键词');
+                    updateInfo('值: ' + (value.length > 500 ? value.substring(0, 500) + '...' : value));
+                    foundCount++;
+                }
+            }
+
+            updateInfo('\n=== 搜索完成 ===');
+            updateInfo('找到相关数据数量: ' + foundCount);
+        }
+
+        function clearRelatedData() {
+            if (!confirm('确定要清除所有相关数据吗？此操作不可撤销！')) {
+                return;
+            }
+
+            updateInfo('\n=== 开始清除相关数据 ===');
+            let clearedCount = 0;
+
+            // 清除 localStorage 中的相关数据
+            const keysToRemove = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                const value = localStorage.getItem(key);
+                
+                if (containsAnyKeyword(key, keywords) || (value && containsAnyKeyword(value, keywords))) {
+                    keysToRemove.push(key);
+                }
+            }
+
+            keysToRemove.forEach(key => {
+                updateInfo('清除键: ' + key);
+                localStorage.removeItem(key);
+                clearedCount++;
+            });
+
+            // 清除 sessionStorage 中的相关数据
+            const sessionKeysToRemove = [];
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const key = sessionStorage.key(i);
+                const value = sessionStorage.getItem(key);
+                
+                if (containsAnyKeyword(key, keywords) || (value && containsAnyKeyword(value, keywords))) {
+                    sessionKeysToRemove.push(key);
+                }
+            }
+
+            sessionKeysToRemove.forEach(key => {
+                updateInfo('清除键: ' + key);
+                sessionStorage.removeItem(key);
+                clearedCount++;
+            });
+
+            updateInfo('\n=== 清除完成 ===');
+            updateInfo('清除的数据数量: ' + clearedCount);
+            updateInfo('请刷新应用页面');
+        }
+
+        function showAllKeys() {
+            updateInfo('\n=== 所有存储键 ===');
+            
+            updateInfo('\nlocalStorage:');
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                updateInfo('  ' + key);
+            }
+
+            updateInfo('\nsessionStorage:');
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const key = sessionStorage.key(i);
+                updateInfo('  ' + key);
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('确定要清除所有数据吗？此操作不可撤销！')) {
+                updateInfo('\n=== 开始清除所有数据 ===');
+                localStorage.clear();
+                sessionStorage.clear();
+                updateInfo('所有数据已清除');
+                updateInfo('请刷新应用页面');
+            }
+        }
+
+        // 初始化
+        window.onload = function() {
+            updateInfo('工具已准备就绪');
+            updateInfo('点击按钮开始操作');
+        };
+    </script>
+</body>
+</html>

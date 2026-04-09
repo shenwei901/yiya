@@ -65,9 +65,28 @@ const formatCurrency = (value: any): string => {
 };
 
 const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
-  // 只过滤出店铺数据工作表的数据
+  // 只过滤出店铺数据工作表的数据，并且排除怡芽相关的数据
   const shopData = React.useMemo(() => {
-    return data.filter(record => (record as any).sheetType === 'shop-data');
+    return data.filter(record => {
+      // 过滤出未来女王项目的数据
+      const isFutureQueenProject = (record as any).project_id === 'future_queen';
+      
+      // 过滤出店铺数据工作表的数据
+      const isShopData = (record as any).sheetType === 'shop-data';
+      
+      // 排除怡芽相关的数据
+      const shopName = record.shopName || '';
+      const shopNameLower = shopName.toLowerCase();
+      const yiYaKeywords = ['怡芽', 'yi ya', 'yiya', 'yummy', 'kosmo', 'yummykosmo'];
+      const hasYiYaData = yiYaKeywords.some(keyword => shopNameLower.includes(keyword));
+      
+      // 检查其他可能的标识
+      const period = record.period || '';
+      const periodLower = period.toLowerCase();
+      const hasYiYaPeriod = periodLower.includes('怡芽') || periodLower.includes('yi ya') || periodLower.includes('yiya');
+      
+      return isFutureQueenProject && isShopData && !hasYiYaData && !hasYiYaPeriod;
+    });
   }, [data]);
 
   // 提取所有可用的日期
@@ -76,20 +95,42 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
     return dates.sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
   }, [shopData]);
 
+  // 提取所有可用的店铺
+  const availableShops = useMemo(() => {
+    const shops = [...new Set(shopData.map(record => record.shopName).filter(Boolean))];
+    return shops.sort();
+  }, [shopData]);
+
   // 日期筛选状态
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [selectAllDates, setSelectAllDates] = useState(true);
   // 日期选择器弹框状态
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const dateDropdownRef = useRef<HTMLDivElement>(null);
+  
+  // 店铺筛选状态
+  const [selectedShops, setSelectedShops] = useState<string[]>([]);
+  const [selectAllShops, setSelectAllShops] = useState(true);
+  // 店铺选择器弹框状态
+  const [shopDropdownOpen, setShopDropdownOpen] = useState(false);
+  const shopDropdownRef = useRef<HTMLDivElement>(null);
 
-  // 按日期筛选数据
+  // 按日期和店铺筛选数据
   const filteredData = useMemo(() => {
-    if (selectAllDates || selectedDates.length === 0) {
-      return shopData;
+    let result = shopData;
+    
+    // 按日期筛选
+    if (!selectAllDates && selectedDates.length > 0) {
+      result = result.filter(record => selectedDates.includes((record as any).date));
     }
-    return shopData.filter(record => selectedDates.includes((record as any).date));
-  }, [shopData, selectedDates, selectAllDates]);
+    
+    // 按店铺筛选
+    if (!selectAllShops && selectedShops.length > 0) {
+      result = result.filter(record => selectedShops.includes(record.shopName));
+    }
+    
+    return result;
+  }, [shopData, selectedDates, selectAllDates, selectedShops, selectAllShops]);
 
   // 按日期排序数据
   const sortedData = useMemo(() => {
@@ -156,6 +197,59 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
     }
   };
 
+  // 处理店铺选择
+  const handleShopToggle = (shop: string) => {
+    setSelectedShops(prev => {
+      if (prev.includes(shop)) {
+        return prev.filter(s => s !== shop);
+      } else {
+        return [...prev, shop];
+      }
+    });
+    if (selectAllShops) {
+      setSelectAllShops(false);
+    }
+  };
+
+  // 处理全选/取消全选店铺
+  const handleSelectAllShopsToggle = () => {
+    setSelectAllShops(!selectAllShops);
+    // 如果全选，选择所有可用店铺；否则清空选择
+    if (!selectAllShops) {
+      setSelectedShops(availableShops);
+    } else {
+      setSelectedShops([]);
+    }
+  };
+
+  // 处理单个店铺选择
+  const handleSingleShopToggle = (shop: string) => {
+    setSelectedShops(prev => {
+      if (prev.includes(shop)) {
+        return prev.filter(s => s !== shop);
+      } else {
+        return [...prev, shop];
+      }
+    });
+    if (selectAllShops) {
+      setSelectAllShops(false);
+    }
+  };
+
+  // 点击外部关闭店铺下拉框
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (shopDropdownRef.current && !shopDropdownRef.current.contains(event.target as Node)) {
+        setShopDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
   // 计算关键指标的平均值和总和
   const keyMetrics = useMemo(() => {
     if (sortedData.length === 0) return null;
@@ -188,14 +282,20 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
   return (
     <div className="space-y-6 pb-10">
       {/* 页面标题和统计信息 */}
-      <div className="bg-white p-6 rounded-[2.5rem] border border-slate-200 shadow-soft-xl">
+      <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-6 rounded-[2.5rem] border border-white/30 shadow-xl">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-1">未来女王 - 店铺数据</h2>
-            <p className="text-slate-500 text-sm">查看店铺数据工作表中的所有详细运营数据</p>
+            <h2 className="text-2xl font-bold text-white mb-1">
+              {selectAllShops 
+                ? '未来女王' 
+                : selectedShops.length > 0 
+                  ? selectedShops.join('、') 
+                  : '未来女王'} - 店铺数据
+            </h2>
+            <p className="text-white/80 text-sm">查看店铺数据工作表中的所有详细运营数据</p>
           </div>
           <div className="mt-4 sm:mt-0 flex items-center space-x-3">
-            <span className="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-full text-xs font-bold flex items-center">
+            <span className="px-4 py-2 bg-white/10 text-white rounded-full text-xs font-bold flex items-center backdrop-blur-sm">
               <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
               </svg>
@@ -207,56 +307,56 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
         {/* 关键指标卡片 */}
         {keyMetrics && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-5 rounded-2xl border border-blue-100 shadow-sm">
+            <div className="bg-gradient-to-br from-blue-600 to-indigo-600 p-5 rounded-2xl border border-blue-200 shadow-xl transform hover:scale-105 duration-300">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">平均访客数</p>
-                  <h3 className="text-2xl font-bold text-slate-900">{Math.round(keyMetrics.avgVisitors).toLocaleString()}</h3>
+                  <p className="text-xs font-semibold text-white/80 uppercase tracking-wider mb-1">平均访客数</p>
+                  <h3 className="text-2xl font-bold text-white">{Math.round(keyMetrics.avgVisitors).toLocaleString()}</h3>
                 </div>
-                <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                   </svg>
                 </div>
               </div>
             </div>
             
-            <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-5 rounded-2xl border border-green-100 shadow-sm">
+            <div className="bg-gradient-to-br from-green-600 to-emerald-600 p-5 rounded-2xl border border-green-200 shadow-xl transform hover:scale-105 duration-300">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">平均浏览量</p>
-                  <h3 className="text-2xl font-bold text-slate-900">{Math.round(keyMetrics.avgPageViews).toLocaleString()}</h3>
+                  <p className="text-xs font-semibold text-white/80 uppercase tracking-wider mb-1">平均浏览量</p>
+                  <h3 className="text-2xl font-bold text-white">{Math.round(keyMetrics.avgPageViews).toLocaleString()}</h3>
                 </div>
-                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                  <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                   </svg>
                 </div>
               </div>
             </div>
             
-            <div className="bg-gradient-to-br from-purple-50 to-violet-50 p-5 rounded-2xl border border-purple-100 shadow-sm">
+            <div className="bg-gradient-to-br from-purple-600 to-violet-600 p-5 rounded-2xl border border-purple-200 shadow-xl transform hover:scale-105 duration-300">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">总支付金额</p>
-                  <h3 className="text-2xl font-bold text-slate-900">¥{keyMetrics.totalRevenue.toLocaleString()}</h3>
+                  <p className="text-xs font-semibold text-white/80 uppercase tracking-wider mb-1">总支付金额</p>
+                  <h3 className="text-2xl font-bold text-white">¥{keyMetrics.totalRevenue.toLocaleString()}</h3>
                 </div>
-                <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                  <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
               </div>
             </div>
             
-            <div className="bg-gradient-to-br from-amber-50 to-yellow-50 p-5 rounded-2xl border border-amber-100 shadow-sm">
+            <div className="bg-gradient-to-br from-amber-600 to-yellow-600 p-5 rounded-2xl border border-amber-200 shadow-xl transform hover:scale-105 duration-300">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">投产比 (ROI)</p>
-                  <h3 className="text-2xl font-bold text-slate-900">{keyMetrics.roi.toFixed(2)}:1</h3>
+                  <p className="text-xs font-semibold text-white/80 uppercase tracking-wider mb-1">投产比 (ROI)</p>
+                  <h3 className="text-2xl font-bold text-white">{keyMetrics.roi.toFixed(2)}:1</h3>
                 </div>
-                <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
-                  <svg className="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
                 </div>
@@ -267,15 +367,15 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
 
         {/* 日期筛选器 */}
         <div className="mb-8">
-          <h3 className="text-lg font-semibold text-slate-800 mb-4">日期筛选</h3>
+          <h3 className="text-lg font-semibold text-white mb-4">日期筛选</h3>
           <div className="flex flex-col sm:flex-row gap-4">
             {/* 全选按钮 */}
             <button
               onClick={handleSelectAllToggle}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 selectAllDates
-                  ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-white text-indigo-600 hover:bg-slate-100 shadow-lg'
+                  : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-sm'
               }`}
             >
               {selectAllDates ? '取消全选' : '全选'}
@@ -286,7 +386,7 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
               {/* 下拉按钮 */}
               <button
                 onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
-                className="w-full px-4 py-3 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white flex justify-between items-center"
+                className="w-full px-4 py-3 rounded-lg border border-white/30 text-sm font-medium text-white hover:bg-white/10 focus:ring-2 focus:ring-white/50 focus:border-white/50 bg-white/10 backdrop-blur-sm flex justify-between items-center"
               >
                 <span>
                   {selectAllDates 
@@ -296,7 +396,7 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
                       : '请选择日期'}
                 </span>
                 <svg 
-                  className={`w-4 h-4 text-slate-500 transition-transform ${dateDropdownOpen ? 'transform rotate-180' : ''}`} 
+                  className={`w-4 h-4 text-white transition-transform ${dateDropdownOpen ? 'transform rotate-180' : ''}`} 
                   fill="none" 
                   stroke="currentColor" 
                   viewBox="0 0 24 24"
@@ -359,20 +459,114 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
           </div>
         </div>
 
+        {/* 店铺筛选器 */}
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-white mb-4">店铺筛选</h3>
+          <div className="flex flex-col sm:flex-row gap-4">
+            {/* 全选按钮 */}
+            <button
+              onClick={handleSelectAllShopsToggle}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                selectAllShops
+                  ? 'bg-white text-indigo-600 hover:bg-slate-100 shadow-lg'
+                  : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-sm'
+              }`}
+            >
+              {selectAllShops ? '取消全选' : '全选'}
+            </button>
+            
+            {/* 店铺下拉弹框选择 */}
+            <div className="flex-1 relative" ref={shopDropdownRef}>
+              {/* 下拉按钮 */}
+              <button
+                onClick={() => setShopDropdownOpen(!shopDropdownOpen)}
+                className="w-full px-4 py-3 rounded-lg border border-white/30 text-sm font-medium text-white hover:bg-white/10 focus:ring-2 focus:ring-white/50 focus:border-white/50 bg-white/10 backdrop-blur-sm flex justify-between items-center"
+              >
+                <span>
+                  {selectAllShops 
+                    ? '全部店铺' 
+                    : selectedShops.length > 0 
+                      ? `已选择 ${selectedShops.length} 个店铺` 
+                      : '请选择店铺'}
+                </span>
+                <svg 
+                  className={`w-4 h-4 text-white transition-transform ${shopDropdownOpen ? 'transform rotate-180' : ''}`} 
+                  fill="none" 
+                  stroke="currentColor" 
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              
+              {/* 下拉菜单 */}
+              {shopDropdownOpen && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-lg border border-slate-200 shadow-lg max-h-60 overflow-y-auto z-20">
+                  <div className="p-3 border-b border-slate-100">
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        checked={selectAllShops}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          handleSelectAllShopsToggle();
+                        }}
+                        className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"
+                      />
+                      <label 
+                        className="text-sm font-medium text-slate-700 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectAllShopsToggle();
+                        }}
+                      >全选</label>
+                    </div>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {availableShops.map(shop => (
+                      <div 
+                        key={shop} 
+                        className="p-3 hover:bg-slate-50 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSingleShopToggle(shop);
+                        }}
+                      >
+                        <div className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            checked={selectAllShops || selectedShops.includes(shop)}
+                            readOnly
+                            className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer pointer-events-none"
+                          />
+                          <label 
+                            className="text-sm font-medium text-slate-700 cursor-pointer"
+                            onClick={(e) => e.stopPropagation()}
+                          >{shop}</label>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* 数据表格 */}
-        <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
           <table className="w-full min-w-[2000px] border-collapse">
-            <thead className="bg-gradient-to-r from-slate-50 to-slate-100">
-              <tr className="border-b-2 border-slate-200">
+            <thead className="bg-gradient-to-r from-indigo-600 to-purple-600">
+              <tr className="border-b-2 border-indigo-200">
                 {/* 统计日期作为第一列 */}
-                <th className="px-6 py-4 text-left font-semibold text-sm text-slate-700 bg-white sticky left-0 z-10 border-r border-slate-200 shadow-sm whitespace-nowrap">
+                <th className="px-6 py-4 text-left font-semibold text-sm text-white bg-indigo-600 sticky left-0 z-20 border-r border-indigo-200 shadow-[2px_0_5px_rgba(0,0,0,0.1)] whitespace-nowrap">
                   统计日期
                 </th>
                 {/* 其他表头 */}
                 {headers.map((header, index) => (
                   <th 
                     key={index} 
-                    className="px-6 py-4 text-right font-semibold text-sm text-slate-700 hover:bg-slate-100 transition-colors whitespace-nowrap"
+                    className="px-6 py-4 text-right font-semibold text-sm text-white hover:bg-indigo-700 transition-colors whitespace-nowrap"
                     style={{ minWidth: '100px' }}
                   >
                     {header}
@@ -380,17 +574,17 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {sortedData.length > 0 ? (
                 sortedData.map((record, rowIndex) => {
                   const recordData = record as any;
                   return (
                     <tr 
                       key={`${recordData.shopName}-${recordData.date}`} 
-                      className={`hover:bg-slate-50 transition-colors group`}
+                      className={`hover:bg-indigo-50/30 transition-all duration-300 transform hover:scale-[1.002] group`}
                     >
                       {/* 统计日期 */}
-                      <td className="px-6 py-4 text-left bg-white sticky left-0 z-10 border-r border-slate-200 group-hover:bg-slate-50 whitespace-nowrap">
+                      <td className="px-6 py-4 text-left bg-white sticky left-0 z-10 border-r border-slate-200 group-hover:bg-[#f8f9ff] whitespace-nowrap">
                         <div className="flex items-center space-x-2">
                           <div className="w-2 h-2 rounded-full bg-indigo-600"></div>
                           <span className="font-semibold text-sm text-slate-800">{recordData.date || '-'}</span>
@@ -439,8 +633,8 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
                             key={colIndex} 
                             className={`px-6 py-4 text-right text-sm transition-colors whitespace-nowrap ${
                               isKeyMetric 
-                                ? 'font-semibold text-slate-800 group-hover:bg-slate-50/50'
-                                : 'text-slate-700 group-hover:bg-slate-50/50'
+                                ? 'font-semibold text-indigo-600 group-hover:bg-indigo-50/50'
+                                : 'text-slate-700 group-hover:bg-indigo-50/30'
                             }`}
                           >
                             {formatNumber(value)}
@@ -454,14 +648,14 @@ const FutureQueenShopData: React.FC<FutureQueenShopDataProps> = ({ data }) => {
                 <tr>
                   <td 
                     colSpan={FIXED_HEADERS.length} 
-                    className="px-6 py-16 text-center text-slate-500"
+                    className="px-6 py-16 text-center"
                   >
-                    <div className="flex flex-col items-center justify-center">
-                      <svg className="w-16 h-16 text-slate-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div className="flex flex-col items-center justify-center bg-gradient-to-r from-indigo-50 to-purple-50 p-8 rounded-2xl border border-indigo-200 shadow-lg">
+                      <svg className="w-16 h-16 text-indigo-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
-                      <p className="text-sm font-medium">暂无店铺数据工作表的数据</p>
-                      <p className="text-xs text-slate-400 mt-2">请上传包含"店铺数据"工作表的Excel文件</p>
+                      <p className="text-sm font-medium text-indigo-600">暂无店铺数据工作表的数据</p>
+                      <p className="text-xs text-indigo-500 mt-2">请上传包含"店铺数据"工作表的Excel文件</p>
                     </div>
                   </td>
                 </tr>

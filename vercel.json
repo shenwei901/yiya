@@ -1,0 +1,12 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "installCommand": "npm install",
+  "env": {
+    "VITE_FUTURE_QUEEN_SUPABASE_URL": "https://thgvpgjjblouqsaoakvh.supabase.co",
+    "VITE_FUTURE_QUEEN_SUPABASE_ANON_KEY": "sb_publishable_xLMo6e42y-MKUfAIDdloLw_E83lwdmI",
+    "VITE_YIYA_SUPABASE_URL": "https://roirzaisooyvptfsjqyd.supabase.co",
+    "VITE_YIYA_SUPABASE_ANON_KEY": "sb_publishable_ioiuRfY1JOIdAFQ-hhnjSA_SBAvCdcZ"
+  }
+}

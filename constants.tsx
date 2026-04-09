@@ -4,7 +4,7 @@ import React from 'react';
 export const PLATFORMS = ['Tmall', 'JD.com', 'Pinduoduo', 'TikTok', 'Shopee'];
 
 export const PROJECTS = [
-  { id: 'yiya', name: '怡芽项目', color: 'indigo' },
+  { id: 'yiya_shop', name: '怡芽项目', color: 'indigo' },
   { id: 'future_queen', name: '未来女王', color: 'pink' }
 ];
 

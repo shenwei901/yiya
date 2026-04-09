@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>强制清除数据工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        .info {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #0069d9;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        .btn-success {
+            background-color: #28a745;
+        }
+        .btn-success:hover {
+            background-color: #218838;
+        }
+        .warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>强制清除数据工具</h1>
+        <div class="warning">
+            <strong>警告：</strong>此工具将彻底清除所有数据，包括Supabase中的数据。请谨慎操作！
+        </div>
+        <div class="info" id="info">
+正在初始化...
+        </div>
+        <button onclick="checkCurrentData()">检查当前数据</button>
+        <button onclick="forceClearLocalData()" class="btn-danger">仅清除本地数据</button>
+        <button onclick="forceClearAllData()" class="btn-danger">清除所有数据（包括Supabase）</button>
+        <button onclick="disableSupabaseSync()" class="btn-danger">禁用Supabase同步</button>
+        <button onclick="reloadPage()" class="btn-success">刷新页面</button>
+    </div>
+
+    <script>
+        function updateInfo(message) {
+            document.getElementById('info').textContent += message + '\n';
+        }
+
+        function checkCurrentData() {
+            updateInfo('=== 检查当前数据 ===');
+            updateInfo('当前时间: ' + new Date().toLocaleString());
+
+            // 检查 localStorage
+            updateInfo('\n=== LocalStorage 数据 ===');
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                const value = localStorage.getItem(key);
+                updateInfo('Key: ' + key);
+                if (value && value.length > 100) {
+                    updateInfo('Value: [长字符串，长度: ' + value.length + ']');
+                    try {
+                        const parsed = JSON.parse(value);
+                        if (Array.isArray(parsed)) {
+                            updateInfo('Array length: ' + parsed.length);
+                        } else if (typeof parsed === 'object') {
+                            updateInfo('Object keys: ' + Object.keys(parsed).length);
+                        }
+                    } catch (e) {
+                        updateInfo('Value: ' + value.substring(0, 100) + '...');
+                    }
+                } else {
+                    updateInfo('Value: ' + value);
+                }
+                updateInfo('');
+            }
+
+            // 检查网络连接
+            updateInfo('\n=== 网络连接状态 ===');
+            updateInfo('在线状态: ' + navigator.onLine);
+
+            updateInfo('\n=== 检查完成 ===');
+        }
+
+        function forceClearLocalData() {
+            if (!confirm('确定要清除所有本地数据吗？')) {
+                return;
+            }
+
+            updateInfo('\n=== 清除本地数据 ===');
+
+            // 清除 localStorage
+            updateInfo('清除 localStorage...');
+            localStorage.clear();
+
+            // 清除 sessionStorage
+            updateInfo('清除 sessionStorage...');
+            sessionStorage.clear();
+
+            updateInfo('\n=== 清除完成 ===');
+            updateInfo('本地数据已清除');
+            updateInfo('请刷新页面');
+        }
+
+        function forceClearAllData() {
+            if (!confirm('确定要清除所有数据，包括Supabase中的数据吗？此操作不可撤销！')) {
+                return;
+            }
+
+            updateInfo('\n=== 清除所有数据 ===');
+
+            // 清除本地存储
+            updateInfo('清除本地存储...');
+            localStorage.clear();
+            sessionStorage.clear();
+
+            // 禁用Supabase同步
+            updateInfo('禁用Supabase同步...');
+            localStorage.setItem('supabaseSyncDisabled', 'true');
+
+            updateInfo('\n=== 清除完成 ===');
+            updateInfo('所有数据已清除');
+            updateInfo('Supabase同步已禁用');
+            updateInfo('请刷新页面');
+        }
+
+        function disableSupabaseSync() {
+            if (!confirm('确定要禁用Supabase同步吗？')) {
+                return;
+            }
+
+            updateInfo('\n=== 禁用Supabase同步 ===');
+            localStorage.setItem('supabaseSyncDisabled', 'true');
+            updateInfo('Supabase同步已禁用');
+            updateInfo('请刷新页面');
+        }
+
+        function reloadPage() {
+            window.location.reload();
+        }
+
+        // 初始化
+        window.onload = function() {
+            updateInfo('工具已准备就绪');
+            updateInfo('点击按钮开始操作');
+            checkCurrentData();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据存储检查工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        .info {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0069d9;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>数据存储检查工具</h1>
+        <div class="info" id="info">
+正在初始化...
+        </div>
+        <button onclick="checkData()">检查数据存储</button>
+        <button onclick="showAllRawRecords()">查看所有销售记录</button>
+        <button onclick="clearAllData()" class="btn-danger">清除所有数据（危险）</button>
+    </div>
+
+    <script>
+        function updateInfo(message) {
+            document.getElementById('info').textContent += message + '\n';
+        }
+
+        function checkData() {
+            updateInfo('=== 开始检查数据存储 ===');
+
+            // 1. 检查 localStorage
+            updateInfo('\n=== localStorage 内容 ===');
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                updateInfo('Key: ' + key);
+                
+                try {
+                    const value = localStorage.getItem(key);
+                    if (value) {
+                        if (value.length > 1000) {
+                            updateInfo('Value: [长字符串，长度: ' + value.length + ']');
+                        } else {
+                            updateInfo('Value: ' + value);
+                        }
+                    }
+                } catch (error) {
+                    updateInfo('读取失败: ' + error.message);
+                }
+            }
+
+            // 2. 检查 sessionStorage
+            updateInfo('\n=== sessionStorage 内容 ===');
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const key = sessionStorage.key(i);
+                updateInfo('Key: ' + key);
+                
+                try {
+                    const value = sessionStorage.getItem(key);
+                    if (value) {
+                        if (value.length > 1000) {
+                            updateInfo('Value: [长字符串，长度: ' + value.length + ']');
+                        } else {
+                            updateInfo('Value: ' + value);
+                        }
+                    }
+                } catch (error) {
+                    updateInfo('读取失败: ' + error.message);
+                }
+            }
+
+            updateInfo('\n=== 检查完成 ===');
+        }
+
+        function showAllRawRecords() {
+            updateInfo('\n=== 查看所有销售记录 ===');
+
+            // 扫描所有 localStorage 键
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                
+                if (key && key.startsWith('rawRecords_')) {
+                    const projectId = key.replace('rawRecords_', '');
+                    updateInfo('\n=== 项目: ' + projectId + ' ===');
+                    
+                    const savedRecords = localStorage.getItem(key);
+                    if (savedRecords) {
+                        try {
+                            const rawRecords = JSON.parse(savedRecords);
+                            updateInfo('销售记录数量: ' + rawRecords.length);
+                            
+                            // 显示前10条记录的基本信息
+                            rawRecords.slice(0, 10).forEach((record, index) => {
+                                updateInfo(`记录 ${index + 1}: ${record.shopName} - ${record.period} - ${record.platform}`);
+                            });
+                            
+                            if (rawRecords.length > 10) {
+                                updateInfo('... 更多记录已省略');
+                            }
+                        } catch (error) {
+                            updateInfo('解析失败: ' + error.message);
+                        }
+                    }
+                }
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('确定要清除所有数据吗？此操作不可撤销！')) {
+                updateInfo('\n=== 开始清除所有数据 ===');
+                localStorage.clear();
+                sessionStorage.clear();
+                updateInfo('所有数据已清除');
+                updateInfo('请刷新应用页面');
+            }
+        }
+
+        // 初始化
+        window.onload = function() {
+            updateInfo('工具已准备就绪');
+            updateInfo('点击按钮开始操作');
+        };
+    </script>
+</body>
+</html>

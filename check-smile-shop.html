@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>检查SMILE ERAS旗舰店数据</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .result { margin: 10px 0; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        .found { background-color: #d4edda; border-color: #c3e6cb; color: #155724; }
+        .not-found { background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>检查SMILE ERAS旗舰店数据</h1>
+    <div id="result"></div>
+    
+    <script>
+        function checkSmileShop() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '';
+            
+            // 检查未来女王原始记录
+            const futureQueenRecords = JSON.parse(localStorage.getItem('future_queen_raw_records') || '[]');
+            resultDiv.innerHTML += `<div class="result">未来女王原始记录数: ${futureQueenRecords.length}</div>`;
+            
+            // 查找SMILE ERAS旗舰店
+            const smileShops = futureQueenRecords.filter(record => {
+                const shopName = record.shopName || '';
+                return shopName.includes('SMILE') || shopName.includes('smile') || shopName.includes('SMILE ERAS') || shopName.includes('SMILEERAS');
+            });
+            
+            if (smileShops.length > 0) {
+                resultDiv.innerHTML += `<div class="result found">找到 ${smileShops.length} 条SMILE ERAS旗舰店数据:</div>`;
+                smileShops.forEach(shop => {
+                    resultDiv.innerHTML += `<div class="result">- ${shop.shopName} - ${shop.period}</div>`;
+                });
+            } else {
+                resultDiv.innerHTML += `<div class="result not-found">未找到SMILE ERAS旗舰店数据</div>`;
+            }
+            
+            // 检查所有店铺名称
+            const shopNames = [...new Set(futureQueenRecords.map(record => record.shopName || '').trim())].filter(name => name);
+            resultDiv.innerHTML += `<div class="result">所有店铺名称 (${shopNames.length}个):</div>`;
+            shopNames.forEach(name => {
+                resultDiv.innerHTML += `<div class="result">- ${name}</div>`;
+            });
+        }
+        
+        // 页面加载时执行检查
+        window.onload = checkSmileShop;
+    </script>
+</body>
+</html>
